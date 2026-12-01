@@ -26,6 +26,7 @@ import numpy as np
 from datos_sinteticos import _columnas, generar_calibracion, generar_imagen_muestra
 
 from napari_mp_classifier import Calibracion, analizar_muestra
+from napari_mp_classifier.informe_explorador import generar_informe_explorador
 from napari_mp_classifier.informe_html import generar_informe_html
 
 SALIDA = RAIZ / "ejemplos" / "salida_demo_informes"
@@ -56,8 +57,14 @@ def main() -> None:
             canales, calibracion, estrategia="knn", mediciones_calibracion=mediciones,
             escala_um_px=ESCALA_DEMO, verdad=verdad if con_verdad else None, semilla=semilla,
         )
-        ruta = generar_informe_html(
+        ruta = generar_informe_explorador(
             resultado, canales, SALIDA / f"informe_{codigo}.html", nombre_muestra=nombre,
+            archivo=archivo, descripcion=descripcion, frecuencia_mhz=80.0,
+            aviso="Datos sintéticos de demostración. No es un resultado de laboratorio.",
+        )
+        generar_informe_html(
+            resultado, canales, SALIDA / f"informe_{codigo}_imprimible.html",
+            nombre_muestra=nombre,
             archivo=archivo, descripcion=descripcion, nota_escala=" (valor del demo, no medido)",
             calibracion_flim="datos sintéticos, ya calibrados",
         )

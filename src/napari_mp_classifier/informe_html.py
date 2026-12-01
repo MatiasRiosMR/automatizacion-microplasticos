@@ -368,7 +368,8 @@ def generar_informe_html(
     if n_cal_min and n_cal_min < 15:
         obs.append(f"La calibración tiene pocas mediciones por polímero (mínimo {n_cal_min}); el criterio de "
                    "rechazo puede resultar excesivamente estricto.")
-    if not cal.metadatos:
+    obs.extend(p.get("avisos", []))
+    if not set(cal.metadatos) - {"preprocesamiento"}:
         obs.append("La calibración no registra metadatos de adquisición (fecha, equipo, protocolo de envejecimiento).")
     if n and n_nc / n > 0.30:
         obs.append(f"El {pct(n_nc / n, 0)} de las partículas resultó no clasificable; se sugiere verificar la "

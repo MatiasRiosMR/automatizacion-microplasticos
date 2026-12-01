@@ -18,7 +18,12 @@ import pandas as pd
 
 from .calibracion import Calibracion
 from .clasificador import ClasificadorPhasor
-from .features import extraer_features, matriz_features
+from .features import (
+    COLUMNAS_POR_MODALIDAD,
+    extraer_features,
+    matriz_features,
+    modalidad_de_canales,
+)
 from .metricas import (
     ReporteClasificacion,
     ReporteSegmentacion,
@@ -27,8 +32,6 @@ from .metricas import (
     evaluar_segmentacion,
 )
 from .segmentacion import segmentar
-
-CANALES_PHASOR: tuple[str, ...] = ("g_flim", "s_flim", "g_esp", "s_esp")
 
 
 @dataclass
@@ -137,23 +140,34 @@ def analizar_muestra(
     Raises
     ------
     ValueError
-        Si faltan canales, si la modalidad no coincide con la calibración, o si
+        Si faltan canales, si la modalidad o el preprocesamiento no coinciden con la
+        calibración, o si
         ``estrategia="knn"`` sin ``mediciones_calibracion``.
     """
     if "intensidad" not in canales:
         raise ValueError("canales debe incluir 'intensidad'.")
-    tiene_flim = "g_flim" in canales and "s_flim" in canales
-    tiene_esp = "g_esp" in canales and "s_esp" in canales
-    if not (tiene_flim or tiene_esp):
-        raise ValueError("canales debe incluir al menos g_flim/s_flim o g_esp/s_esp.")
-
-    modalidad = "fusion" if (tiene_flim and tiene_esp) else ("flim" if tiene_flim else "espectral")
-    columnas = {"flim": ["g_flim", "s_flim"], "espectral": ["g_esp", "s_esp"],
-                "fusion": list(CANALES_PHASOR)}[modalidad]
+    modalidad = modalidad_de_canales(canales)
+    columnas = list(COLUMNAS_POR_MODALIDAD[modalidad])
     if list(calibracion.columnas) != columnas:
         raise ValueError(
             f"La calibración tiene columnas {list(calibracion.columnas)} pero la muestra "
             f"es modalidad '{modalidad}' ({columnas})."
+        )
+
+    incompatibles, sin_registro = calibracion.diferencias_preprocesamiento(
+        {"metodo_centro": metodo_centro, "erosion_borde_px": erosion_borde_px}
+    )
+    if incompatibles:
+        raise ValueError(
+            "La calibración y la muestra se miden de forma distinta ("
+            + "; ".join(incompatibles)
+            + "). Usá las mismas opciones o rehacé la calibración."
+        )
+    avisos = []
+    if sin_registro:
+        avisos.append(
+            f"La calibración no registra {', '.join(sin_registro)}: no se puede verificar "
+            "que se haya medido igual que la muestra."
         )
 
     labels = segmentar(
@@ -222,5 +236,6 @@ def analizar_muestra(
             "escala_um_px": escala_um_px,
             "metodo_centro": metodo_centro,
             "erosion_borde_px": erosion_borde_px,
+            "avisos": avisos,
         },
     )

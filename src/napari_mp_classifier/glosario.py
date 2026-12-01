@@ -26,7 +26,7 @@ GLOSARIO: dict[str, tuple[str, str]] = {
              "después de cada pulso láser (nanosegundos). El Nile Red cambia su tiempo de vida según la "
              "polaridad y rigidez del polímero que lo rodea; por eso sirve para distinguir plásticos.")),
     "espectral": ("Phasor espectral (λ-stack)",
-                  ("La imagen se adquiere en muchas bandas de color (aquí 28 canales entre 451 y 721 nm). "
+                  ("La imagen se adquiere en muchas bandas de color (un canal por rango de longitudes de onda). "
                   "El phasor espectral resume dónde está el máximo de emisión (ángulo) y qué tan ancho es "
                   "el espectro (distancia al centro). No necesita calibración: la longitud de onda es absoluta.")),
     "fusion": ("Fusión FLIM + espectral (4D)",

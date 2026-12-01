@@ -113,8 +113,9 @@ napari-mp-classifier classify muestra.npz \
   `.json` de `Calibracion.guardar_json` (este último solo con `centroide`/`gmm`).
 - `--estrategia`: `centroide` (por defecto), `knn` o `gmm`.
 - Escribe en `--salida`: `asignaciones.csv`, `resumen_muestra.md`, métricas, figuras y el
-  **informe por muestra** `informe.html` (+ `informe.pdf` si hay Chrome/Chromium).
-  `--sin-pdf` omite el PDF y `--sin-informe` omite ambos.
+  **informe explorador** `informe.html` (ver [`INFORMES.md`](INFORMES.md)), además de
+  `informe_imprimible.html` y `informe.pdf` (el PDF requiere Chrome/Chromium).
+  `--sin-pdf` genera solo el explorador y `--sin-informe` omite todos.
 
 ## Uso en napari (Fase 4)
 
@@ -124,8 +125,9 @@ En el entorno `napari-mp-env`:
    Nile Red y las de coordenadas de phasor por píxel (`g_flim`, `s_flim`, `g_esp`,
    `s_esp`; al menos un par).
 2. `Plugins → Clasificador de microplásticos por phasores`.
-3. En el widget: elegí la capa de intensidad y las de phasor, la ruta del CSV de
-   calibración, la estrategia y la confianza. **Clasificar**.
+3. En el widget: elegí la capa de intensidad y las de phasor, la calibración (`.csv` o
+   `.json`), la estrategia y la confianza. **Clasificar**. La casilla «rechazar no
+   clasificables» viene activada; sin ella toda partícula recibe un polímero.
 4. Aparece la capa `clasificación MP` (Labels) con las partículas coloreadas por polímero
    predicho; las que caen fuera de los clusters quedan en gris (`no_clasificable`).
 5. `Plugins → Diagrama de phasores`: muestra las ROIs sobre los clusters de referencia.

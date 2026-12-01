@@ -32,8 +32,6 @@ import pandas as pd
 
 from . import NO_CLASIFICABLE
 
-COLUMNAS_FUSION: tuple[str, ...] = ("g_flim", "s_flim", "g_esp", "s_esp")
-
 
 def fusionar_por_roi(
     features_flim: pd.DataFrame,
@@ -66,7 +64,7 @@ def fusionar_por_roi(
     pandas.DataFrame
         Una fila por par de ROIs emparejadas. Índice ``RangeIndex``. Columnas:
         ``label_flim``, ``label_esp``, ``dist_centro_px``, las cuatro de
-        :data:`COLUMNAS_FUSION`, ``dispersion_flim``/``dispersion_esp`` si estaban, y las
+        :data:`~napari_mp_classifier.features.COLUMNAS_POR_MODALIDAD` (fusión), ``dispersion_flim``/``dispersion_esp`` si estaban, y las
         features de forma de cada modalidad con su sufijo.
 
     Raises

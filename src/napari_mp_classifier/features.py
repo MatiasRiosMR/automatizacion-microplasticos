@@ -37,11 +37,36 @@ COLUMNAS_FORMA: tuple[str, ...] = (
     "centro_col",
 )
 
-_MODALIDAD_A_COLUMNAS: dict[str, list[str]] = {
-    "flim": ["g_flim", "s_flim"],
-    "espectral": ["g_esp", "s_esp"],
-    "fusion": ["g_flim", "s_flim", "g_esp", "s_esp"],
+#: Columnas de phasor de cada modalidad, en el orden que usan calibración y clasificador.
+COLUMNAS_POR_MODALIDAD: dict[str, tuple[str, ...]] = {
+    "flim": ("g_flim", "s_flim"),
+    "espectral": ("g_esp", "s_esp"),
+    "fusion": ("g_flim", "s_flim", "g_esp", "s_esp"),
 }
+
+
+def modalidad_de_canales(canales) -> str:
+    """Modalidad (``"flim"``, ``"espectral"`` o ``"fusion"``) según los pares disponibles.
+
+    Parameters
+    ----------
+    canales : collection of str
+        Nombres de los canales presentes.
+
+    Raises
+    ------
+    ValueError
+        Si no hay ningún par ``g``/``s`` completo.
+    """
+    tiene_flim = set(COLUMNAS_POR_MODALIDAD["flim"]) <= set(canales)
+    tiene_esp = set(COLUMNAS_POR_MODALIDAD["espectral"]) <= set(canales)
+    if tiene_flim and tiene_esp:
+        return "fusion"
+    if tiene_flim:
+        return "flim"
+    if tiene_esp:
+        return "espectral"
+    raise ValueError("Falta al menos un par completo de phasor: g_flim/s_flim o g_esp/s_esp.")
 
 
 #: Métodos de :func:`extraer_features` para el centro de phasor de cada ROI.
@@ -246,11 +271,11 @@ def matriz_features(
     ValueError
         Si ``modalidad`` no es válida o si faltan columnas en ``features``.
     """
-    if modalidad not in _MODALIDAD_A_COLUMNAS:
+    if modalidad not in COLUMNAS_POR_MODALIDAD:
         raise ValueError(
             f"modalidad debe ser 'flim', 'espectral' o 'fusion', no {modalidad!r}"
         )
-    columnas = _MODALIDAD_A_COLUMNAS[modalidad]
+    columnas = list(COLUMNAS_POR_MODALIDAD[modalidad])
     faltantes = [c for c in columnas if c not in features.columns]
     if faltantes:
         raise ValueError(

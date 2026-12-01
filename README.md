@@ -16,7 +16,7 @@ UNER – **CONICET** (Consejo Nacional de Investigaciones Científicas y Técnic
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 ![phasorpy](https://img.shields.io/badge/phasorpy-%E2%89%A5%200.12-0a7bbb)
 ![versión](https://img.shields.io/badge/versi%C3%B3n-1.0%20en%20desarrollo-f0a202)
-![tests](https://img.shields.io/badge/tests-148%20en%20verde-2e7d32)
+![tests](https://img.shields.io/badge/tests-178%20en%20verde-2e7d32)
 ![licencia](https://img.shields.io/badge/licencia-MIT-555)
 
 </div>
@@ -111,7 +111,7 @@ muestra ambiental estén en el mismo estado de meteorización. Ver
 | Fusión FLIM + espectral | ✔ Por partícula (emparejamiento óptimo) y por decisión |
 | Informe por muestra (HTML interactivo + PDF) | ✔ [`docs/INFORMES.md`](docs/INFORMES.md) |
 | Interfaz de línea de comandos y plugin de napari | ✔ |
-| Pruebas automáticas | ✔ 148 tests (142 generales y 6 del plugin de napari) |
+| Pruebas automáticas | ✔ 178 tests (170 generales y 8 del plugin de napari) |
 | Auditoría interna del código y la validación | ✔ [`docs/AUDITORIA.md`](docs/AUDITORIA.md) |
 | **Calibración real de los seis polímeros** | ⏳ Pendiente de adquisición. Sin ella no se pueden clasificar muestras reales |
 | Validación con muestras reales (aire ambiental, fagocitos) | ⏳ Pendiente, depende de la calibración |
@@ -264,7 +264,8 @@ src/napari_mp_classifier/
   pipeline.py          # imagen → partículas clasificadas
   metricas.py          # exactitud, exactitud balanceada, precisión, recall, F1, IoU
   reportes.py          # CSV y figuras de publicación
-  informe_html.py      # informe por muestra (HTML interactivo + PDF)
+  informe_explorador/  # informe principal: HTML interactivo por muestra
+  informe_html.py      # versión imprimible del informe (HTML + PDF)
   glosario.py          # glosario y ayudas de los informes
   cli.py               # napari-mp-classifier classify …
   napari_integracion/  # widget + phasor plot con back-projection

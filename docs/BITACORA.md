@@ -333,3 +333,26 @@ depende de que el equipo entregue los datos y responda `docs/PREGUNTAS_DATOS.md`
   de borde; en imágenes sintéticas empata con la mediana, o la supera con envejecimiento
   0,20. Detalle en `docs/CENTRO_PHASOR.md`.
 - Corregido el texto del informe que describía `centroide` como Mahalanobis (usa QDA).
+
+### Limpieza y controles de uso
+
+- Una sola definición de modalidad (`features.modalidad_de_canales`) y una sola carga de
+  calibración (`calibracion.cargar_calibracion`) para pipeline, CLI y plugin. El plugin
+  admite ahora calibraciones `.json`.
+- La calibración registra `metodo_centro` y `erosion_borde_px`: si difieren de los de la
+  muestra, el análisis se detiene; si faltan, avisa.
+- Plugin: el rechazo se desactiva con una casilla; antes, la confianza máxima lo apagaba.
+- CLI: mensaje claro para `.sdt`/`.czi`/`.tif`; una confianza negativa es un error (antes
+  desactivaba el rechazo).
+- Quitados `COLUMNAS_FUSION`, un atributo sin uso del clasificador y la dependencia
+  directa `tifffile`.
+
+### Informe explorador
+
+- Nuevo informe principal (`informe_explorador/`), elegido entre tres maquetas. El formato
+  anterior queda como versión imprimible y PDF.
+- `ClasificadorPhasor.comparar_polimeros`: distancia de cada partícula a todos los
+  polímeros.
+- Pruebas de recorrido en Chrome (pestañas, filtros, orden, búsqueda, cada partícula) en
+  seis casos, incluido cero partículas; se saltan si no hay Chrome o Chromium.
+

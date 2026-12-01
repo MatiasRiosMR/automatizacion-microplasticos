@@ -122,3 +122,23 @@ def test_colores_por_label():
     colores = colores_por_label(feats)
     assert set(colores) == {1, 2, 3}
     assert all(len(c) == 4 for c in colores.values())
+
+
+@pytest.mark.parametrize("rechazar", [True, False])
+def test_confianza_maxima_no_desactiva_el_rechazo(muestra_en_capas, rechazar):
+    from napari_mp_classifier.napari_integracion._widget import WidgetClasificador
+
+    viewer, _canales, _verdad, ruta_cal = muestra_en_capas
+    widget = WidgetClasificador(viewer)
+    widget._intensidad.value = viewer.layers["intensidad"]
+    for canal in ("g_flim", "s_flim", "g_esp", "s_esp"):
+        widget._canales[canal].value = canal
+    widget._calibracion.value = ruta_cal
+    widget._confianza.value = widget._confianza.max
+    widget._rechazar.value = rechazar
+
+    resultado = widget._clasificar()
+
+    esperado = widget._confianza.max if rechazar else None
+    assert resultado.parametros["confianza"] == esperado
+

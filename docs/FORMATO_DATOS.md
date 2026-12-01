@@ -26,25 +26,35 @@ cal = Calibracion.cargar_phasores_csv(
 )
 ```
 
-### Opción B — imágenes crudas
+### Preprocesamiento (compatibilidad con la muestra)
 
-- **FLIM**: `.sdt` (Becker & Hickl). `phasorpy.io.signal_from_sdt` → ejes `QCYXH`.
-  Requiere frecuencia de modulación (MHz) y una imagen de referencia de lifetime conocido
-  para `phasorpy.lifetime.phasor_calibrate`.
-- **Espectral**: `.czi` (Zeiss). `phasorpy.io.signal_from_czi` → dimensión `C`
-  (longitud de onda). Sin calibración (la longitud de onda es absoluta). Necesita ≥ 3
-  canales equiespaciados.
+Dos columnas **opcionales y recomendadas** registran cómo se midió el phasor por partícula:
 
-El wrapper `io_crudo.py` unifica ambas rutas en un `PhasoresImagen` (que se desempaca
-como `g, s, intensidad = ...`). **Implementado** y probado con datos reales del equipo —
-ver `docs/RESULTADOS_PRUEBA_LAMAE.md`. La calibración FLIM sigue necesitando una imagen
-de referencia de lifetime conocido; sin ella `phasores_desde_sdt` devuelve el phasor sin
-calibrar (`calibrado=False`).
+| Columna | Valores |
+|---|---|
+| `metodo_centro` | `media` o `mediana` |
+| `erosion_borde_px` | entero ≥ 0 |
+
+Cada una debe tener un único valor en todo el archivo. Si no coincide con las opciones
+usadas en la muestra, el análisis **se detiene**; si falta, se muestra un aviso en la
+consola, el plugin y el informe. Se conservan al guardar la calibración en `.json`. No
+las escribas si no sabés cómo se hicieron las mediciones. Todavía no se verifican el
+equipo, la excitación ni los detectores.
+
+### Opción B — `.json`
+
+El que escribe `Calibracion.guardar_json` (centroides, covarianzas, n y metadatos).
+
+## Archivos crudos de microscopio
+
+`io_crudo` convierte `.sdt` (Becker & Hickl; calibración con IRF o con referencia, ver
+`CALIBRACION_FLIM.md`) y λ-stacks `.czi` (Zeiss, ≥ 3 canales equiespaciados) en phasores
+por píxel. Hoy se usa **desde Python**: ni la CLI ni el plugin abren estos archivos.
 
 ## Entrada: muestra a clasificar
 
-Imagen de microscopía de Nile Red de una matriz compleja (ambiental o cultivo celular),
-en `.tif`, `.sdt` o `.czi`. La segmentación (Fase 2) produce las ROIs.
+- **CLI:** `.npz` con `intensidad` y al menos un par `g_flim`/`s_flim` o `g_esp`/`s_esp`.
+- **Plugin de napari:** capas de imagen con esos mismos canales.
 
 ## Salida
 
@@ -57,6 +67,6 @@ en `.tif`, `.sdt` o `.czi`. La segmentación (Fase 2) produce las ROIs.
 | `phasores.png` | diagrama de phasores: clusters de referencia + partículas (Fase 3) |
 | `overlay.png` | imagen de la muestra con ROIs delineadas y etiquetadas (Fase 3) |
 
-`score_rechazo`: distancia al cluster más cercano (Mahalanobis en σ para
-`centroide`/`gmm`; distancia euclídea media a los k vecinos para `knn`). Valores altos →
-partícula lejos de todo cluster de polímero conocido.
+`score_rechazo`: en `centroide`/`gmm`, d² de Mahalanobis al polímero asignado dividido por
+su umbral; en `knn`, distancia media a los vecinos dividida por el umbral. Un valor mayor
+que 1 es `no_clasificable`; `inf` indica un phasor inválido.

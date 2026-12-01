@@ -92,7 +92,20 @@ def test_classify_genera_informe_html(muestra_y_calibracion, tmp_path):
     assert main(["classify", str(ruta_npz), "--calibracion", str(ruta_cal),
                  "--salida", str(salida), "--nombre", "Muestra X", "--sin-pdf"]) == 0
     html = (salida / "informe.html").read_text(encoding="utf-8")
-    assert "Muestra X" in html and "Informe de análisis de microplásticos" in html
+    assert "<title>Napari-MP · Muestra X</title>" in html and "Explorar partículas" in html
+
+
+def test_classify_con_pdf_conserva_la_version_imprimible(
+    muestra_y_calibracion, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("NAPARI_MP_SIN_PDF", "1")  # no depende de tener Chrome
+    ruta_npz, ruta_cal, _ = muestra_y_calibracion
+    salida = tmp_path / "inf"
+    assert main(["classify", str(ruta_npz), "--calibracion", str(ruta_cal),
+                 "--salida", str(salida)]) == 0
+    assert (salida / "informe.html").exists()
+    imprimible = (salida / "informe_imprimible.html").read_text(encoding="utf-8")
+    assert "Informe de análisis de microplásticos" in imprimible
 
 
 def test_classify_sin_informe(muestra_y_calibracion, tmp_path):

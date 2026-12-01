@@ -4,6 +4,48 @@
 informe con formato de **informe de ensayo de laboratorio**, pensado para el investigador
 que no programa. La CLI lo genera solo por cada muestra.
 
+## Dos formatos
+
+| Archivo | Para qué | Cómo se genera |
+|---|---|---|
+| `informe.html` (**explorador**, principal) | Revisar y entender el análisis en el navegador | `informe_explorador.generar_informe_explorador` |
+| `informe_imprimible.html` + `informe.pdf` | Archivar o enviar un documento | `informe_html.generar_informe_html` |
+
+### Informe explorador
+
+Un único `.html` que funciona sin internet. Pestañas:
+
+1. **Resumen:** indicadores, texto con los hallazgos, controles del análisis, composición
+   con IC 95 % de Wilson, imagen, tamaños y puntajes.
+2. **Explorar partículas:** imagen, phasor y tabla vinculados; filtros, búsqueda y orden.
+   El detalle explica la asignación, compara la partícula con **todos** los polímeros
+   (solo con `centroide`) y muestra forma, señal y dispersión. Exporta o copia en CSV las
+   filas visibles.
+3. **Distribuciones:** diámetro, área, aspecto e intensidad, en total y por asignación.
+4. **Calidad y calibración:** controles, metadatos, tabla y phasores de la calibración y,
+   si hay verdad de terreno, matriz de confusión y partículas no detectadas.
+5. **Método y trazabilidad:** método, límites, SHA-256, versiones y glosario.
+
+Reglas:
+
+- El resultado se muestra como **exploratorio** salvo que la calibración declare
+  `metadatos["validada"] = True` (booleano). El programa no valida calibraciones.
+- Para el control de adquisición, la calibración debe registrar `fecha`, `equipo` y
+  `protocolo_envejecimiento`.
+- τφ y τm aparentes aparecen solo si se pasa la frecuencia
+  (`--frecuencia-flim-mhz` o `frecuencia_mhz=`), y suponen un phasor FLIM **calibrado**.
+- No calcula concentración y no tiene membrete ni firmas (la versión imprimible, sí).
+- La versión imprimible conserva su propio «estado del análisis» (más abajo), que usa
+  criterios distintos a la marca de exploratorio.
+
+La interfaz está en `informe_explorador/` (`datos.py` calcula; `plantilla.html`,
+`estilos.css` y `app.js` presentan). La imagen embebida se limita a 1600 px de lado. No se
+probó el rendimiento con miles de partículas.
+
+## Versión imprimible
+
+Lo que sigue describe el formato de documento.
+
 ## Cómo se genera
 
 Desde la CLI (por defecto):
@@ -13,8 +55,9 @@ napari-mp-classifier classify muestra.npz --calibracion calibracion.json \
     --salida resultados/ --nombre M-01 --escala-um-px 0.0767
 ```
 
-Escribe `resultados/informe.html` y, si hay Chrome/Chromium instalado,
-`resultados/informe.pdf`. `--sin-pdf` omite el PDF y `--sin-informe` omite ambos.
+Escribe `resultados/informe.html` (explorador) y `resultados/informe_imprimible.html`, más
+`resultados/informe.pdf` si hay Chrome/Chromium. `--sin-pdf` genera solo el explorador y
+`--sin-informe` omite todos.
 
 Desde Python:
 

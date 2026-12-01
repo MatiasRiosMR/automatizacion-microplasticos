@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 from magicgui.widgets import (
+    CheckBox,
     ComboBox,
     Container,
     FloatSlider,
@@ -24,7 +25,8 @@ from magicgui.widgets import (
     create_widget,
 )
 
-from ..calibracion import Calibracion
+from ..calibracion import cargar_calibracion
+from ..features import COLUMNAS_POR_MODALIDAD, modalidad_de_canales
 from ..pipeline import analizar_muestra
 from ..reportes import COLOR_NO_CLASIFICABLE, PALETA_POLIMEROS
 from . import NINGUNO
@@ -55,11 +57,13 @@ class WidgetClasificador(Container):
             nombre: self._combo_de_imagenes(nombre) for nombre in _CANALES_OPCIONALES
         }
         self._calibracion = create_widget(
-            annotation=Path, label="calibración (.csv)", options={"mode": "r", "filter": "*.csv"}
+            annotation=Path, label="calibración (.csv / .json)",
+            options={"mode": "r", "filter": "*.csv *.json"},
         )
         self._estrategia = ComboBox(
             label="estrategia", choices=["centroide", "knn", "gmm"], value="centroide"
         )
+        self._rechazar = CheckBox(label="rechazar no clasificables", value=True)
         self._confianza = FloatSlider(label="confianza", min=0.5, max=0.999, value=0.99)
         self._metodo_seg = ComboBox(
             label="segmentación", choices=["umbral", "kmeans"], value="umbral"
@@ -73,7 +77,7 @@ class WidgetClasificador(Container):
         self._boton.clicked.connect(self._ejecutar)
         self.extend([
             self._intensidad, *self._canales.values(), self._calibracion,
-            self._estrategia, self._confianza, self._metodo_seg, self._escala,
+            self._estrategia, self._rechazar, self._confianza, self._metodo_seg, self._escala,
             self._boton, self._estado,
         ])
         self._viewer.layers.events.inserted.connect(self._refrescar_combos)
@@ -100,17 +104,6 @@ class WidgetClasificador(Container):
                 canales[nombre] = np.asarray(self._viewer.layers[combo.value].data, dtype=float)
         return canales
 
-    def _columnas(self, canales: dict) -> list[str]:
-        flim = "g_flim" in canales and "s_flim" in canales
-        esp = "g_esp" in canales and "s_esp" in canales
-        if flim and esp:
-            return ["g_flim", "s_flim", "g_esp", "s_esp"]
-        if flim:
-            return ["g_flim", "s_flim"]
-        if esp:
-            return ["g_esp", "s_esp"]
-        raise ValueError("Elegí al menos un par de capas de phasor (g y s).")
-
     # ------------------------------------------------------------------ acción
     def _ejecutar(self) -> None:
         try:
@@ -121,32 +114,23 @@ class WidgetClasificador(Container):
 
         self._agregar_capa(resultado)
         n_nc = int((resultado.features["polimero_predicho"] == "no_clasificable").sum())
+        avisos = list(resultado.parametros["avisos"])
+        if resultado.parametros["confianza"] is None:
+            avisos.insert(0, "Rechazo desactivado: todas las partículas reciben un polímero.")
         self._estado.value = (
             f"{resultado.n_rois} ROIs · {resultado.n_rois - n_nc} clasificadas · "
-            f"{n_nc} no clasificables"
+            f"{n_nc} no clasificables" + "".join(f"\n⚠ {a}" for a in avisos)
         )
 
     def _clasificar(self):
         if self._intensidad.value is None:
             raise ValueError("Falta la capa de intensidad.")
         canales = self._reunir_canales()
-        columnas = self._columnas(canales)
-
-        ruta = Path(self._calibracion.value)
-        if not ruta.is_file():
-            raise FileNotFoundError(f"No encuentro la calibración: {ruta}")
-        df_cal = pd.read_csv(ruta)
-        faltan = [c for c in [*columnas, "polimero"] if c not in df_cal.columns]
-        if faltan:
-            raise ValueError(f"La calibración no tiene las columnas {faltan}.")
-
-        calibracion = Calibracion.desde_dataframe(df_cal, columnas=columnas)
-        mediciones = (
-            (df_cal[columnas].to_numpy(), df_cal["polimero"].to_numpy())
-            if self._estrategia.value in ("knn", "gmm")
-            else None
-        )
-        confianza = self._confianza.value if self._confianza.value < 0.999 else None
+        columnas = list(COLUMNAS_POR_MODALIDAD[modalidad_de_canales(canales)])
+        calibracion, mediciones = cargar_calibracion(self._calibracion.value, columnas)
+        if self._estrategia.value == "centroide":
+            mediciones = None
+        confianza = self._confianza.value if self._rechazar.value else None
         escala = self._escala.value or None
 
         return analizar_muestra(

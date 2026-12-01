@@ -205,7 +205,6 @@ class ClasificadorPhasor:
         self.umbral_knn_: float | None = None
         self._umbral_knn_clase: dict[str, float] = {}
         self._nn: NearestNeighbors | None = None
-        self._nn_X: np.ndarray | None = None
         self._nn_etiquetas: np.ndarray | None = None
         self._nn_por_clase: dict[str, tuple[NearestNeighbors, int]] = {}
         self._entrenado = estrategia != "knn"
@@ -285,7 +284,7 @@ class ClasificadorPhasor:
             raise ValueError("La estrategia 'knn' necesita X e y con las mediciones de calibración.")
         X, y = _filas_finitas(np.asarray(X, dtype=float), np.asarray(y).astype(str))
         self._nn = NearestNeighbors(n_neighbors=min(self.k, len(X))).fit(X)
-        self._nn_X, self._nn_etiquetas = X, y
+        self._nn_etiquetas = y
 
         distancias_intra = []
         for etiqueta in np.unique(y):
@@ -359,11 +358,42 @@ class ClasificadorPhasor:
             etiquetas[score > 1.0] = NO_CLASIFICABLE
         return etiquetas.astype(str), score
 
-    def _predecir_gaussiano(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """``centroide`` (QDA o Mahalanobis) y ``gmm`` (QDA con pesos por clase)."""
-        d2 = np.column_stack([
+    def comparar_polimeros(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Compara cada fila de ``X`` con todos los polímeros (``centroide``).
+
+        Returns
+        -------
+        cocientes : numpy.ndarray, shape (n, n_polimeros)
+            ``d² / umbral`` frente a cada polímero, en el orden de ``etiquetas_``.
+            Un valor ``<= 1`` cae dentro de su región de aceptación. ``nan`` si el
+            rechazo está desactivado o el phasor no es finito.
+        orden : numpy.ndarray of int, shape (n, n_polimeros)
+            Índices de polímero de más a menos preferido según la regla de asignación:
+            ``orden[:, 0]`` es el polímero que asigna :meth:`predecir_con_score`.
+
+        Raises
+        ------
+        ValueError
+            Si la estrategia no es ``"centroide"``.
+        """
+        if self.estrategia != "centroide":
+            raise ValueError("comparar_polimeros solo está definido para 'centroide'.")
+        d2 = self._d2(np.asarray(X, dtype=float))
+        criterio = d2 + self._logdet if self.regla == "qda" else d2
+        orden = np.argsort(criterio, axis=1, kind="stable")
+        cocientes = d2 / self._umbrales
+        if self.confianza is None:
+            cocientes = np.full_like(d2, np.nan)
+        return cocientes, orden
+
+    def _d2(self, X: np.ndarray) -> np.ndarray:
+        return np.column_stack([
             _mahalanobis_cuadrado(X, m, ci) for m, ci in zip(self._medias, self._cov_inv)
         ])
+
+    def _predecir_gaussiano(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """``centroide`` (QDA o Mahalanobis) y ``gmm`` (QDA con pesos por clase)."""
+        d2 = self._d2(X)
         if self.estrategia == "gmm":
             criterio = d2 + self._logdet - 2 * self._log_peso
         elif self.regla == "qda":

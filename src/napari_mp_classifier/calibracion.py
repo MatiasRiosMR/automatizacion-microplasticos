@@ -35,6 +35,9 @@ import pandas as pd
 COLUMNAS_FLIM: tuple[str, str] = ("g_flim", "s_flim")
 COLUMNAS_ESPECTRAL: tuple[str, str] = ("g_esp", "s_esp")
 COLUMNA_ETIQUETA: str = "polimero"
+#: Opciones de medición del phasor por partícula que calibración y muestra deben compartir.
+#: En un CSV son columnas opcionales; en la calibración, ``metadatos["preprocesamiento"]``.
+CLAVES_PREPROCESAMIENTO: tuple[str, ...] = ("metodo_centro", "erosion_borde_px")
 
 
 @dataclass
@@ -139,13 +142,42 @@ class Calibracion:
             covarianzas[str(etiqueta)] = np.cov(valores, rowvar=False)
             n_muestras[str(etiqueta)] = len(valores)
 
+        metadatos = dict(metadatos or {})
+        preprocesamiento = _preprocesamiento_de_columnas(df)
+        if preprocesamiento:
+            metadatos["preprocesamiento"] = preprocesamiento
+
         return cls(
             centroides=centroides,
             covarianzas=covarianzas,
             columnas=columnas,
             n_muestras=n_muestras,
-            metadatos=metadatos or {},
+            metadatos=metadatos,
         )
+
+    def diferencias_preprocesamiento(self, usado: dict) -> tuple[list[str], list[str]]:
+        """Compara cómo se midió la calibración con cómo se mide la muestra.
+
+        Parameters
+        ----------
+        usado : dict
+            Valores de :data:`CLAVES_PREPROCESAMIENTO` usados en la muestra.
+
+        Returns
+        -------
+        incompatibles : list of str
+            Opciones registradas con un valor distinto.
+        sin_registro : list of str
+            Opciones que la calibración no registra y no se pueden verificar.
+        """
+        registrado = self.metadatos.get("preprocesamiento", {})
+        incompatibles = [
+            f"{c}: calibración={registrado[c]!r}, muestra={usado[c]!r}"
+            for c in CLAVES_PREPROCESAMIENTO
+            if c in registrado and registrado[c] != usado[c]
+        ]
+        sin_registro = [c for c in CLAVES_PREPROCESAMIENTO if c not in registrado]
+        return incompatibles, sin_registro
 
     @classmethod
     def cargar_phasores_csv(
@@ -247,3 +279,66 @@ class Calibracion:
             n_muestras={e: int(v["n_muestras"]) for e, v in pol.items()},
             metadatos=datos.get("metadatos", {}),
         )
+
+
+def _preprocesamiento_de_columnas(df: pd.DataFrame) -> dict:
+    """Lee las columnas opcionales de preprocesamiento de un CSV de calibración."""
+    registrado = {}
+    for clave in CLAVES_PREPROCESAMIENTO:
+        if clave not in df.columns:
+            continue
+        valores = df[clave].unique()
+        if len(valores) != 1 or pd.isna(valores[0]):
+            raise ValueError(
+                f"La columna '{clave}' de la calibración debe tener un único valor en todas "
+                "las filas: no se pueden mezclar mediciones hechas de distinta forma."
+            )
+        valor = valores[0]
+        registrado[clave] = int(valor) if clave == "erosion_borde_px" else str(valor)
+    return registrado
+
+
+def cargar_calibracion(
+    ruta: str | Path, columnas: list[str] | tuple[str, ...]
+) -> tuple[Calibracion, tuple[np.ndarray, np.ndarray] | None]:
+    """Carga una calibración ``.json`` o un CSV de mediciones para la CLI y el plugin.
+
+    Parameters
+    ----------
+    ruta : str or pathlib.Path
+        ``.json`` de :meth:`Calibracion.guardar_json`, o CSV con una fila por medición.
+    columnas : sequence of str
+        Columnas de phasor que necesita la modalidad de la muestra.
+
+    Returns
+    -------
+    calibracion : Calibracion
+    mediciones : tuple(numpy.ndarray, numpy.ndarray) or None
+        ``(X, y)`` individuales; ``None`` con un ``.json``, que no las guarda.
+
+    Raises
+    ------
+    FileNotFoundError
+        Si ``ruta`` no es un archivo.
+    ValueError
+        Si las columnas no corresponden a la modalidad.
+    """
+    ruta = Path(ruta)
+    columnas = list(columnas)
+    if not ruta.is_file():
+        raise FileNotFoundError(f"No encuentro el archivo de calibración: {ruta}")
+    if ruta.suffix.lower() == ".json":
+        calibracion = Calibracion.cargar_json(ruta)
+        if list(calibracion.columnas) != columnas:
+            raise ValueError(
+                f"La calibración tiene columnas {list(calibracion.columnas)}; la muestra "
+                f"necesita {columnas}."
+            )
+        return calibracion, None
+    df = pd.read_csv(ruta)
+    faltan = [c for c in [*columnas, COLUMNA_ETIQUETA] if c not in df.columns]
+    if faltan:
+        raise ValueError(f"El CSV de calibración no tiene las columnas {faltan}.")
+    calibracion = Calibracion.desde_dataframe(df, columnas=columnas)
+    mediciones = (df[columnas].to_numpy(), df[COLUMNA_ETIQUETA].to_numpy())
+    return calibracion, mediciones
