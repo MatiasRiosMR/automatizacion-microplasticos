@@ -80,6 +80,8 @@ def analizar_muestra(
     tam_min: int = 8,
     tam_max: int | None = None,
     escala_um_px: float | None = None,
+    metodo_centro: str = "media",
+    erosion_borde_px: int = 3,
     mediciones_calibracion: tuple[np.ndarray, np.ndarray] | None = None,
     mascara_celular: np.ndarray | None = None,
     verdad: dict | None = None,
@@ -110,6 +112,9 @@ def analizar_muestra(
         Filtro de área de las ROIs, en px.
     escala_um_px : float or None, optional
         Tamaño de píxel en µm (para ``area_um2``).
+    metodo_centro, erosion_borde_px : optional
+        Centro de phasor por ROI; ver
+        :func:`~napari_mp_classifier.features.extraer_features`.
     mediciones_calibracion : tuple(numpy.ndarray, numpy.ndarray), optional
         ``(X, y)`` con las mediciones individuales de calibración. **Obligatorio** si
         ``estrategia="knn"``; con ``"gmm"`` re-estima cada gaussiana y su peso.
@@ -168,6 +173,7 @@ def analizar_muestra(
         g_flim=canales.get("g_flim"), s_flim=canales.get("s_flim"),
         g_esp=canales.get("g_esp"), s_esp=canales.get("s_esp"),
         escala_um_px=escala_um_px,
+        metodo_centro=metodo_centro, erosion_borde_px=erosion_borde_px,
     )
 
     clf = ClasificadorPhasor(calibracion, estrategia=estrategia, confianza=confianza)
@@ -214,5 +220,7 @@ def analizar_muestra(
             "confianza": confianza,
             "metodo_segmentacion": metodo_segmentacion,
             "escala_um_px": escala_um_px,
+            "metodo_centro": metodo_centro,
+            "erosion_borde_px": erosion_borde_px,
         },
     )

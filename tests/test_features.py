@@ -149,3 +149,59 @@ def test_pipeline_seg_features_clasificacion():
     solo_polimero = y_true != "no_clasificable"
     rep = evaluar_clasificacion(y_true[solo_polimero], pred[solo_polimero])
     assert rep.exactitud > 0.85
+
+
+def _roi_con_borde_contaminado():
+    """Disco de 15 px de radio: núcleo con phasor (0.5, 0.4), corona externa con otro."""
+    yy, xx = np.mgrid[0:41, 0:41]
+    r = np.hypot(yy - 20, xx - 20)
+    labels = (r <= 15).astype(int)
+    g = np.where(r <= 13.5, 0.5, 0.9)
+    s = np.where(r <= 13.5, 0.4, 0.1)
+    return labels, np.ones_like(g), g, s
+
+
+def test_erosion_excluye_borde_contaminado():
+    labels, inten, g, s = _roi_con_borde_contaminado()
+    con = extraer_features(labels, inten, g_esp=g, s_esp=s)
+    sin = extraer_features(labels, inten, g_esp=g, s_esp=s, erosion_borde_px=0)
+    assert con.g_esp.iloc[0] == pytest.approx(0.5)
+    assert sin.g_esp.iloc[0] > 0.55
+    # La dispersión y el área siguen describiendo la ROI completa.
+    assert con.dispersion_esp.iloc[0] == pytest.approx(sin.dispersion_esp.iloc[0])
+    assert con.area_px.iloc[0] == sin.area_px.iloc[0]
+
+
+def test_erosion_conserva_particulas_chicas():
+    labels = np.zeros((10, 10), int)
+    labels[4:6, 4:6] = 1
+    g = np.full((10, 10), 0.3)
+    tabla = extraer_features(labels, np.ones((10, 10)), g_esp=g, s_esp=g)
+    assert tabla.g_esp.iloc[0] == pytest.approx(0.3)
+
+
+def test_media_sin_sesgo_con_pocos_fotones():
+    """Con ~2 fotones/píxel la mediana por ROI se desplaza; el promedio ponderado no."""
+    from phasorpy.phasor import phasor_from_signal
+
+    t = (np.arange(256) + 0.5) * (1000 / 60.0) / 256
+    p = np.exp(-t / 3.0)
+    p /= p.sum()
+    _, g_ref, s_ref = phasor_from_signal(p)
+    cubo = np.random.default_rng(0).poisson(2.0 * np.tile(p, (60, 60, 1)))
+    media, g, s = phasor_from_signal(cubo, axis=2)
+    labels = np.ones((60, 60), int)
+
+    def error(metodo):
+        f = extraer_features(labels, media, g_flim=g, s_flim=s, metodo_centro=metodo)
+        return np.hypot(f.g_flim.iloc[0] - g_ref, f.s_flim.iloc[0] - s_ref)
+
+    assert error("media") < 0.03
+    assert error("mediana") > 0.06
+
+
+@pytest.mark.parametrize("kwargs", [{"metodo_centro": "moda"}, {"erosion_borde_px": -1}])
+def test_opciones_de_centro_invalidas(kwargs):
+    labels, inten, g, s = _roi_con_borde_contaminado()
+    with pytest.raises(ValueError):
+        extraer_features(labels, inten, g_esp=g, s_esp=s, **kwargs)

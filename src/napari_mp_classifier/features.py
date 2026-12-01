@@ -4,9 +4,9 @@ A partir de una imagen de ``labels`` (:mod:`napari_mp_classifier.segmentacion`) 
 canales de la muestra (intensidad + coordenadas de phasor por píxel), calcula un
 ``DataFrame`` con una fila por ROI:
 
-- **Phasor por ROI**: centro robusto (mediana espacial) de ``g``/``s`` FLIM y/o espectral
-  sobre los píxeles de la ROI, vía :func:`phasorpy.phasor.phasor_center`. Es la feature
-  que consume el clasificador.
+- **Phasor por ROI**: promedio ponderado por intensidad (por defecto) o mediana de
+  ``g``/``s`` FLIM y/o espectral sobre el núcleo de la ROI (sin los píxeles del borde),
+  vía :func:`phasorpy.phasor.phasor_center`. Es la feature que consume el clasificador.
 - **Dispersión intra-ROI**: desvío de ``g``/``s`` dentro de la ROI — indicador de mezcla
   de materiales o de borde de contacto mal separado.
 - **Intensidad**: total y media de Nile Red.
@@ -44,23 +44,50 @@ _MODALIDAD_A_COLUMNAS: dict[str, list[str]] = {
 }
 
 
-def _centro_phasor(intensidad_roi: np.ndarray, g_roi: np.ndarray, s_roi: np.ndarray) -> tuple[float, float, float]:
-    """Centro robusto (mediana espacial) de un conjunto de coordenadas de phasor.
+#: Métodos de :func:`extraer_features` para el centro de phasor de cada ROI.
+METODOS_CENTRO: dict[str, str] = {"media": "mean", "mediana": "median"}
 
-    Envuelve :func:`phasorpy.phasor.phasor_center` con ``method="median"``. Devuelve
-    ``(g, s, dispersion)`` donde ``dispersion`` es la media de los desvíos de ``g`` y ``s``.
+#: Píxeles mínimos que debe conservar el núcleo de una ROI para descartar su borde.
+_MIN_PX_NUCLEO = 8
+
+
+def _nucleo(mascara: np.ndarray, erosion_px: int) -> np.ndarray:
+    """Quita ``erosion_px`` píxeles de borde a la máscara (recortada a su caja) de una ROI.
+
+    En partículas chicas reduce la erosión hasta que queden al menos
+    :data:`_MIN_PX_NUCLEO` píxeles; si ni con 1 px alcanza, devuelve la máscara entera.
     """
+    from scipy.ndimage import binary_erosion
+
+    for k in range(erosion_px, 0, -1):
+        nucleo = binary_erosion(np.pad(mascara, 1), iterations=k)[1:-1, 1:-1]
+        if nucleo.sum() >= _MIN_PX_NUCLEO:
+            return nucleo
+    return mascara
+
+
+def _centro_phasor(
+    intensidad: np.ndarray, g: np.ndarray, s: np.ndarray, metodo: str
+) -> tuple[float, float]:
+    """Centro ``(g, s)`` de un conjunto de píxeles (:func:`phasorpy.phasor.phasor_center`)."""
     from phasorpy.phasor import phasor_center
 
-    finito = np.isfinite(g_roi) & np.isfinite(s_roi)
-    if finito.sum() < 1:
-        return float("nan"), float("nan"), float("nan")
+    finito = np.isfinite(g) & np.isfinite(s) & np.isfinite(intensidad)
+    if not finito.any() or (metodo == "media" and intensidad[finito].sum() <= 0):
+        return float("nan"), float("nan")
 
     _, g_c, s_c = phasor_center(
-        intensidad_roi[finito], g_roi[finito], s_roi[finito], method="median"
+        intensidad[finito], g[finito], s[finito], method=METODOS_CENTRO[metodo]
     )
-    dispersion = float(np.nanmean([np.nanstd(g_roi[finito]), np.nanstd(s_roi[finito])]))
-    return float(g_c), float(s_c), dispersion
+    return float(g_c), float(s_c)
+
+
+def _dispersion(g: np.ndarray, s: np.ndarray) -> float:
+    """Media de los desvíos de ``g`` y ``s`` sobre los píxeles con phasor finito."""
+    finito = np.isfinite(g) & np.isfinite(s)
+    if not finito.any():
+        return float("nan")
+    return float(np.mean([g[finito].std(), s[finito].std()]))
 
 
 def extraer_features(
@@ -72,6 +99,8 @@ def extraer_features(
     g_esp: np.ndarray | None = None,
     s_esp: np.ndarray | None = None,
     escala_um_px: float | None = None,
+    metodo_centro: str = "media",
+    erosion_borde_px: int = 3,
 ) -> pd.DataFrame:
     """Calcula las features de cada ROI.
 
@@ -87,6 +116,13 @@ def extraer_features(
     escala_um_px : float or None, optional
         Tamaño de píxel en µm para calcular ``area_um2``. ``None`` deja esa columna en
         ``NaN``.
+    metodo_centro : {"media", "mediana"}, optional
+        Centro de phasor por ROI: promedio ponderado por intensidad (por defecto) o
+        mediana de los píxeles.
+    erosion_borde_px : int, optional
+        Píxeles de borde que se excluyen del centro de phasor (no afecta forma,
+        intensidad ni dispersión). Por defecto ``3``; en partículas chicas se reduce solo.
+        ``0`` usa todos los píxeles.
 
     Returns
     -------
@@ -97,12 +133,29 @@ def extraer_features(
 
     Notes
     -----
-    El phasor por ROI es la mediana espacial (robusta a píxeles de borde y a mezcla
-    parcial con el fondo), no la media. La dispersión intra-ROI se reporta aparte porque
-    un valor alto suele indicar que la ROI abarca más de un material o que ``watershed``
-    no separó bien dos partículas en contacto.
+    El promedio ponderado por intensidad equivale al phasor de la señal sumada de la ROI,
+    así que no depende de cuántos fotones tenga cada píxel. La mediana de phasores por
+    píxel, en cambio, está sesgada con pocos fotones (con 2 fotones/píxel, desplazamiento
+    de ~0,1 en el plano). El promedio es más sensible a la mezcla en partículas en
+    contacto, y por eso se excluye el borde. Calibración y muestra deben medirse con las
+    mismas opciones. Ver ``docs/CENTRO_PHASOR.md``.
+
+    La dispersión intra-ROI se calcula sobre la ROI completa: un valor alto suele indicar
+    que abarca más de un material o que ``watershed`` no separó bien dos partículas.
+
+    Raises
+    ------
+    ValueError
+        Si ``metodo_centro`` o ``erosion_borde_px`` no son válidos.
     """
     from skimage.measure import regionprops
+
+    if metodo_centro not in METODOS_CENTRO:
+        raise ValueError(
+            f"metodo_centro debe ser uno de {tuple(METODOS_CENTRO)}, no {metodo_centro!r}"
+        )
+    if erosion_borde_px < 0:
+        raise ValueError(f"erosion_borde_px debe ser >= 0, no {erosion_borde_px}")
 
     labels = np.asarray(labels, dtype=int)
     intensidad = np.asarray(intensidad, dtype=float)
@@ -130,10 +183,21 @@ def extraer_features(
             "centro_col": float(region.centroid[1]),
         }
 
+        # ``coords`` y ``image[image]`` recorren los píxeles en el mismo orden.
+        en_nucleo = _nucleo(region.image, erosion_borde_px)[region.image]
+        fila_n, col_n = fila_px[en_nucleo], col_px[en_nucleo]
+
         for sufijo, (canal_g, canal_s) in pares.items():
-            g_c, s_c, dispersion = _centro_phasor(
-                intensidad_roi, canal_g[fila_px, col_px], canal_s[fila_px, col_px]
+            g_c, s_c = _centro_phasor(
+                intensidad[fila_n, col_n], canal_g[fila_n, col_n], canal_s[fila_n, col_n],
+                metodo_centro,
             )
+            if not np.isfinite(g_c):  # núcleo sin phasor: se usa la ROI completa
+                g_c, s_c = _centro_phasor(
+                    intensidad_roi, canal_g[fila_px, col_px], canal_s[fila_px, col_px],
+                    metodo_centro,
+                )
+            dispersion = _dispersion(canal_g[fila_px, col_px], canal_s[fila_px, col_px])
             fila[f"g_{sufijo}"] = g_c
             fila[f"s_{sufijo}"] = s_c
             fila[f"dispersion_{sufijo}"] = dispersion

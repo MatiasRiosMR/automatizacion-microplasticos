@@ -345,7 +345,12 @@ def generar_informe_html(
     hora = ahora.strftime("%H:%M")
     modalidad = {"fusion": "FLIM + espectral (combinadas)", "flim": "FLIM",
                  "espectral": "Espectral (λ-stack)"}[p["modalidad"]]
-    estrategia_txt = {"knn": "k vecinos más cercanos (KNN)", "centroide": "centroide más cercano (Mahalanobis)",
+    centro_txt = ("la mediana de los phasores de sus píxeles" if p.get("metodo_centro") == "mediana"
+                  else "el promedio de los phasores de sus píxeles ponderado por intensidad")
+    if p.get("erosion_borde_px"):
+        centro_txt += (f", excluyendo hasta {p['erosion_borde_px']} px de borde (menos en partículas "
+                       "chicas)")
+    estrategia_txt = {"knn": "k vecinos más cercanos (KNN)", "centroide": "análisis discriminante cuadrático (QDA)",
                       "gmm": "mezcla de gaussianas (GMM)"}.get(p["estrategia"], p["estrategia"])
     n_cal = cal.n_muestras
     mp = feats[pred != NC]
@@ -648,8 +653,8 @@ aceptación. Aspecto: cociente entre los ejes mayor y menor.</p>
 
 <section><h2><span>{4 + s0}</span>Método</h2>
 <p>La imagen de intensidad se segmentó por umbral de Otsu, con cierre morfológico y separación de partículas en
-contacto mediante watershed{ayuda('watershed')}. Para cada partícula se calculó la mediana de los phasores de sus
-píxeles (phasorpy, <span class="mono">phasor_center</span>). Las partículas se clasificaron con el método de
+contacto mediante watershed{ayuda('watershed')}. Para cada partícula se calculó {centro_txt}
+(phasorpy, <span class="mono">phasor_center</span>). Las partículas se clasificaron con el método de
 {estrategia_txt} contra la calibración de referencia (Anexo A), con un criterio de rechazo «no clasificable» para un
 nivel de confianza de {coma(p.get('confianza'), 2)}.</p>
 </section>

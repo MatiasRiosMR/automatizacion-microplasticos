@@ -35,7 +35,7 @@ Los números de esta página se re-midieron el 2026-10-07 con el código ya corr
 | 11 | Medio | Datos reales | FLIM con muy pocos fotones (LAMAE: mediana 2, p99 78 por píxel). `phasor_filter_median` + `phasor_threshold` de phasorpy compactan la nube 3× (dispersión 0,068 → 0,023) y el pipeline no los usa. | ✘ Pendiente |
 | 12 | Medio | IO | `PhasoresImagen.intensidad` es la **media** por bin (lo que devuelve `phasor_from_signal`), no la suma como decía el docstring. | ✔ Documentado; se agregó `fotones` (suma) |
 | 13 | Medio | Calibración | No había ida y vuelta a disco: `guardar_csv` solo escribe centroides, sin covarianzas ni metadatos. Regularización fija 1e-6. | ◐ `guardar_json` / `cargar_json` (centroides, covarianzas, n, metadatos). Falta *shrinkage* (Ledoit-Wolf) para n chico |
-| 14 | Medio | Features | Phasor por ROI = mediana marginal de g y s, no promedio ponderado por intensidad. Válido pero no configurable ni documentado. | ✘ Pendiente (`metodo_centro`) |
+| 14 | Medio | Features | Phasor por ROI = mediana marginal de g y s, no promedio ponderado por intensidad. Válido pero no configurable ni documentado. | ✔ `metodo_centro` y `erosion_borde_px`; por defecto, promedio ponderado sin borde (`CENTRO_PHASOR.md`) |
 | 15 | Medio | Fusión | `fusionar_por_roi` emparejaba de forma voraz (dependía del orden de filas). | ✔ `linear_sum_assignment` sobre la matriz de distancias |
 | 16 | Bajo | Figuras | Elipse 2σ cuando la frontera real es χ²₀,₉₉; colores de polímero reusados para métricas; sin intervalos, sin barra de escala, sin ticks de lifetime/λ; sin salida HTML. | ✔ en el informe nuevo (`informe_html.py`, `docs/INFORMES.md`); las figuras de `reportes.py` no se tocaron |
 | 17 | Bajo | Docs | `separar_contacto`: docstring con valores por defecto distintos del código; en watershed la intensidad casi no pesa en el relieve. | ◐ Docstring alineado (3 / 0,4); normalización del relieve pendiente |
@@ -101,7 +101,7 @@ FLIM + espectral») necesita que el FLIM separe polímeros que el espectral conf
 3. Llevar el escenario realista a `tests/datos_sinteticos.py` y a los tests (hallazgo 3).
 4. Contar las partículas no detectadas en una métrica end-to-end (hallazgo 9).
 5. *Shrinkage* de covarianzas para calibraciones chicas (hallazgo 13).
-6. `metodo_centro` configurable en `features.py` (hallazgo 14).
+6. ~~`metodo_centro` configurable en `features.py` (hallazgo 14).~~ Hecho (`CENTRO_PHASOR.md`).
 7. Validación cruzada *leave-one-particle-out* cuando haya calibración real.
 
 ## Reproducir

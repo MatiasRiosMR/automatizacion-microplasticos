@@ -325,3 +325,11 @@ rango espectral 451–721 nm / 28 canales, no registrados).
 Fases 0–5 completas sobre datos sintéticos. **Falta la validación con `.sdt`/`.czi`
 reales** (`io_crudo.py` + calibración medida + muestras ambientales / de cultivos), que
 depende de que el equipo entregue los datos y responda `docs/PREGUNTAS_DATOS.md`.
+
+### Phasor por partícula (hallazgo 14 de la auditoría)
+
+- La mediana de phasores por píxel tiene un sesgo de ~0,1 con 2 fotones/píxel (simulación
+  de Poisson). Se cambió el valor por defecto a promedio ponderado por intensidad sin 3 px
+  de borde; en imágenes sintéticas empata con la mediana, o la supera con envejecimiento
+  0,20. Detalle en `docs/CENTRO_PHASOR.md`.
+- Corregido el texto del informe que describía `centroide` como Mahalanobis (usa QDA).

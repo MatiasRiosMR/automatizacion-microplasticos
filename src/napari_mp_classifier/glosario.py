@@ -164,8 +164,8 @@ GLOSARIO: dict[str, tuple[str, str]] = {
                   ("Algoritmo que separa partículas en contacto «inundando» desde el centro de cada una. Puede "
                   "partir una partícula alargada en dos (sobre-segmentar).")),
     "roi": ("ROI / partícula",
-            ("Región de interés: el conjunto de píxeles que se considera una partícula. Su phasor es la mediana "
-            "de los phasores de sus píxeles.")),
+            ("Región de interés: el conjunto de píxeles que se considera una partícula. Su phasor resume "
+            "los de sus píxeles (promedio ponderado por intensidad o mediana, ver Método).")),
     "dispersion": ("Phasor heterogéneo (dispersión)",
                    ("Cuánto varía el phasor entre los píxeles de una misma partícula. Si es alto, la partícula "
                    "puede ser una mezcla de materiales o dos partículas pegadas.")),

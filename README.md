@@ -16,7 +16,7 @@ UNER – **CONICET** (Consejo Nacional de Investigaciones Científicas y Técnic
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 ![phasorpy](https://img.shields.io/badge/phasorpy-%E2%89%A5%200.12-0a7bbb)
 ![versión](https://img.shields.io/badge/versi%C3%B3n-1.0%20en%20desarrollo-f0a202)
-![tests](https://img.shields.io/badge/tests-143%20en%20verde-2e7d32)
+![tests](https://img.shields.io/badge/tests-148%20en%20verde-2e7d32)
 ![licencia](https://img.shields.io/badge/licencia-MIT-555)
 
 </div>
@@ -111,7 +111,7 @@ muestra ambiental estén en el mismo estado de meteorización. Ver
 | Fusión FLIM + espectral | ✔ Por partícula (emparejamiento óptimo) y por decisión |
 | Informe por muestra (HTML interactivo + PDF) | ✔ [`docs/INFORMES.md`](docs/INFORMES.md) |
 | Interfaz de línea de comandos y plugin de napari | ✔ |
-| Pruebas automáticas | ✔ 143 tests (137 generales y 6 del plugin de napari) |
+| Pruebas automáticas | ✔ 148 tests (142 generales y 6 del plugin de napari) |
 | Auditoría interna del código y la validación | ✔ [`docs/AUDITORIA.md`](docs/AUDITORIA.md) |
 | **Calibración real de los seis polímeros** | ⏳ Pendiente de adquisición. Sin ella no se pueden clasificar muestras reales |
 | Validación con muestras reales (aire ambiental, fagocitos) | ⏳ Pendiente, depende de la calibración |
@@ -277,6 +277,7 @@ src/napari_mp_classifier/
 | [`docs/MANUAL_USUARIO.md`](docs/MANUAL_USUARIO.md) | Instalación y uso |
 | [`docs/INFORMES.md`](docs/INFORMES.md) | Informe por muestra: estructura, estado del análisis, PDF |
 | [`docs/CALIBRACION_FLIM.md`](docs/CALIBRACION_FLIM.md) | Calibración FLIM con IRF y su validación |
+| [`docs/CENTRO_PHASOR.md`](docs/CENTRO_PHASOR.md) | Phasor por partícula: método y validación |
 | [`docs/AUDITORIA.md`](docs/AUDITORIA.md) | Auditoría de octubre de 2026: hallazgos, correcciones y pendientes |
 | [`docs/RESULTADOS_PRUEBA_LAMAE.md`](docs/RESULTADOS_PRUEBA_LAMAE.md) | Primera prueba con datos reales |
 | [`docs/PREGUNTAS_DATOS.md`](docs/PREGUNTAS_DATOS.md) | Información pendiente del equipo |

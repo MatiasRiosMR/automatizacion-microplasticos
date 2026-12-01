@@ -63,6 +63,10 @@ def _construir_parser() -> argparse.ArgumentParser:
                             "0 la desactiva.")
     p_clf.add_argument("--metodo-segmentacion", default="umbral",
                        choices=["umbral", "kmeans"])
+    p_clf.add_argument("--metodo-centro", default="media", choices=["media", "mediana"],
+                       help="Phasor por partícula: promedio ponderado por intensidad o mediana.")
+    p_clf.add_argument("--erosion-borde-px", type=int, default=3,
+                       help="Píxeles de borde excluidos del phasor de cada partícula.")
     p_clf.add_argument("--escala-um-px", type=float, default=None,
                        help="Tamaño de píxel en µm (para area_um2).")
     p_clf.add_argument("--sin-separar-contacto", action="store_true",
@@ -141,6 +145,8 @@ def _classify(args: argparse.Namespace) -> int:
         metodo_segmentacion=args.metodo_segmentacion,
         separar_contacto=not args.sin_separar_contacto,
         escala_um_px=args.escala_um_px,
+        metodo_centro=args.metodo_centro,
+        erosion_borde_px=args.erosion_borde_px,
         mediciones_calibracion=mediciones,
     )
 
